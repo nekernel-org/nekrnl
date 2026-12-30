@@ -42,3 +42,5 @@ IMPORT_C SInt32 KT_TEST_MAIN() {
 
   return KT_TEST_SUCCESS;
 }
+
+// EOF
