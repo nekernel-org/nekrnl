@@ -1,21 +1,10 @@
 <!-- Read Me of Ne.app Kernel -->
 
-# Ne.app Kernel (Part of NeANT) 🏗️
-
-> [!NOTE]
-> On Windows, you will need to use the setup link at:
-> `curl -fsSL http://setup.nekernel.org`.
-> Or `curl -fsSL http://install.nekernel.org` on POSIX platforms.
+# NeANT NeKernel 🏗️
 
 ![License](https://img.shields.io/badge/LICENSE-Apache--2.0-blue.svg?style=for-the-badge)
-![GitHub Repo Stars](https://img.shields.io/github/stars/nekernel-org/krnl?style=for-the-badge)
 
-<a href="https://github.com/nekernel-org/krnl/actions/workflows/boot-ahci-dev.yml/badge.svg"><img src="https://github.com/nekernel-org/krnl/actions/workflows/boot-ahci-dev.yml/badge.svg" alt="CI 1"></a>
-<a href="https://github.com/nekernel-org/krnl/actions/workflows/kernel-ahci-dev.yml/badge.svg"><img src="https://github.com/nekernel-org/krnl/actions/workflows/kernel-ahci-dev.yml/badge.svg?style=for-the-badge" alt="CI 2"></a>
-<a href="https://github.com/nekernel-org/krnl/actions/workflows/libddk-build.yml/badge.svg"><img src="https://github.com/nekernel-org/krnl/actions/workflows/libddk-build.yml/badge.svg?style=for-the-badge" alt="CI 3"></a>
-<a href="https://github.com/nekernel-org/krnl/actions/workflows/libsystem-build.yml/badge.svg"><img src="https://github.com/nekernel-org/krnl/actions/workflows/libsystem-build.yml/badge.svg?style=for-the-badge" alt="CI 4"></a>
-
-The Modular Operating System Kernel for the NeANT system.
+The Modular Operating System Kernel for the NeANT PDK.
 
 ## Getting Started:
 
@@ -45,7 +34,7 @@ cd krnl
 
 ## User Group
 
-Join Ne.app's [User Group](https://discord.gg/uD76Qweght) to and chat with users, contributors, and staff.
+Join the Ne.app's [User Group](https://discord.gg/uD76Qweght) to and chat with users contributors, and staff.
 
 ## Documentation
 
@@ -59,6 +48,6 @@ Ne.app Kernel is licensed under the [Apache-2.0 License](LICENSE.txt).
 
 <div align="center">
   <sub>
-    &copy; 2022-2026 Ne.app. Licensed under the Apache 2.0 license.
+    &copy; 2022-2027 Ne.app. Licensed under the Apache 2.0 license.
   </sub>
 </div>
