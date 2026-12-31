@@ -148,3 +148,5 @@ IMPORT_C SInt64 DI::OpenHeFS::di_hefs_format(const DI_HEFS_IO& io, const char8_t
   Details::sIOCtx = nullptr;
   return result;
 }
+
+// EOF
