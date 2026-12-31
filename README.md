@@ -14,7 +14,7 @@ The Modular Operating System Kernel for the NeANT PDK.
 - [Clang](https://clang.llvm.org/)
 - [NASM](https://nasm.us/)
 - [NeBuild](https://github.com/nekernel-org/bld)
-- CoreUtils
+- [CoreUtils](https://www.gnu.org/software/coreutils)
 - [Git](https://git-scm.com/)
 - [NCC](https://github.com/nekernel-org/ncc)
 
