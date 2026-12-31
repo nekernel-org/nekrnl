@@ -1,7 +1,7 @@
 # boot, user, and kernel are owned by amlal@nekernel.org.
-/private/minkernel/ @amlel-el-mahrouss
-/private/mindetect/ @amlel-el-mahrouss
-/private/minloader/ @amlel-el-mahrouss
-/private/libDDK/ @amlel-el-mahrouss
+/private/minkernel/ @amlal-el-mahrouss
+/private/mindetect/ @amlal-el-mahrouss
+/private/minloader/ @amlal-el-mahrouss
+/private/libDDK/ @amlal-el-mahrouss
 # some other parts (tools, frameworks) need ownership too.
-/public/ @amlel-el-mahrouss
+/public/ @amlal-el-mahrouss
