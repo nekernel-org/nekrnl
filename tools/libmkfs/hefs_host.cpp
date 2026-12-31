@@ -14,22 +14,22 @@
 #include <cstdlib>
 
 namespace {
-hefs_host::Backing gBacking;
-bool               gVerbose = false;
+static hefs_host::Backing sBacking;
+static bool               sVerbose = false;
 
 Ne::Kernel::Void host_io(Ne::Kernel::DriveTrait::DrivePacket& packet, bool write) {
-  const std::uint64_t at = packet.fPacketLba * gBacking.sector;
+  const std::uint64_t at = packet.fPacketLba * sBacking.sector;
 
   packet.fPacketGood = false;
 
-  if (packet.fPacketSize % gBacking.sector != 0 || at > gBacking.size ||
-      packet.fPacketSize > gBacking.size - at)
+  if (packet.fPacketSize % sBacking.sector != 0 || at > sBacking.size ||
+      packet.fPacketSize > sBacking.size - at)
     return;
 
-  hefs_host::IoFn fn = write ? gBacking.write : gBacking.read;
+  hefs_host::IoFn fn = write ? sBacking.write : sBacking.read;
   if (!fn) return;
 
-  packet.fPacketGood = fn(gBacking.ctx, at, packet.fPacketContent, packet.fPacketSize);
+  packet.fPacketGood = fn(sBacking.ctx, at, packet.fPacketContent, packet.fPacketSize);
 }
 
 Ne::Kernel::Void host_input(Ne::Kernel::DriveTrait::DrivePacket& packet) {
@@ -43,11 +43,11 @@ Ne::Kernel::Void host_output(Ne::Kernel::DriveTrait::DrivePacket& packet) {
 
 namespace hefs_host {
 void attach(const Backing& backing) {
-  gBacking = backing;
+  sBacking = backing;
 }
 
 void set_verbose(bool on) {
-  gVerbose = on;
+  sVerbose = on;
 }
 } // namespace hefs_host
 
@@ -66,7 +66,7 @@ TerminalDevice::~TerminalDevice() = default;
 TerminalDevice TerminalDevice::The() {
   return TerminalDevice(
       [](IDevice<const Char*>*, const Char* text) {
-        if (gVerbose && text) std::fputs(text, stderr);
+        if (sVerbose && text) std::fputs(text, stderr);
       },
       [](IDevice<const Char*>*, const Char*) {});
 }
@@ -106,19 +106,21 @@ Void io_construct_main_drive(DriveTrait& trait) {
   trait           = DriveTrait{};
   trait.fInput    = host_input;
   trait.fOutput   = host_output;
-  trait.fSectorSz = gBacking.sector;
-  trait.fLbaStart = gBacking.part_lba;
-  trait.fLbaEnd   = gBacking.size / gBacking.sector;
+  trait.fSectorSz = sBacking.sector;
+  trait.fLbaStart = sBacking.part_lba;
+  trait.fLbaEnd   = sBacking.size / sBacking.sector;
   trait.fKind     = kMassStorageDrive;
 
-  trait.fPacket.fPacketReadOnly = gBacking.write == nullptr;
+  trait.fPacket.fPacketReadOnly = sBacking.write == nullptr;
 }
 } // namespace Ne::Kernel
 
 Ne::Kernel::SizeT drv_std_get_size() {
-  return gBacking.size;
+  return sBacking.size;
 }
 
 Ne::Kernel::SizeT drv_std_get_sector_count() {
-  return gBacking.sector ? gBacking.size / gBacking.sector : 0;
+  return sBacking.sector ? sBacking.size / sBacking.sector : 0;
 }
+
+// EOF
