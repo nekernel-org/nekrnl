@@ -16,38 +16,44 @@
 /// @brief Size of the EPM boot block at the start of the image (see FirmwareKit/EPM.h).
 #define kDIEpmBlockLen (512U)
 
-namespace {
-struct DiImage final {
-  IORef fHandle{nullptr};
+namespace Details {
+struct IDIImage _FINAL {
+  IORef f_Handle{nullptr};
 };
 
-bool di_read(void* ctx, unsigned long long offset, void* buf, unsigned long long len) {
-  auto img = static_cast<DiImage*>(ctx);
+Bool di_read_internal(VoidPtr ctx, UInt64 offset, VoidPtr buf, UInt64 len) {
+  auto img = static_cast<IDIImage*>(ctx);
 
-  if (::IoSeekFile(img->fHandle, offset) != offset) return false;
-  return ::IoReadFileII(img->fHandle, buf, len) == kErrorSuccess;
+  if (!img) return false;
+
+  if (::IoSeekFile(img->f_Handle, offset) != offset) return false;
+  return ::IoReadFileII(img->f_Handle, buf, len) == kErrorSuccess;
 }
 
-bool di_write(void* ctx, unsigned long long offset, void* buf, unsigned long long len) {
-  auto img = static_cast<DiImage*>(ctx);
+Bool di_write_internal(VoidPtr ctx, UInt64 offset, VoidPtr buf, UInt64 len) {
+  auto img = static_cast<IDIImage*>(ctx);
 
-  if (::IoSeekFile(img->fHandle, offset) != offset) return false;
-  return ::IoWriteFile(img->fHandle, buf, len) == kErrorSuccess;
+  if (!img) return false;
+
+  if (::IoSeekFile(img->f_Handle, offset) != offset) return false;
+  return ::IoWriteFile(img->f_Handle, buf, len) == kErrorSuccess;
 }
 
-void* di_alloc(unsigned long long len) {
+VoidPtr di_alloc_internal(UInt64 len) {
   return ::MmCreateHeap(len, 0);
 }
 
-void di_release(void* ptr) {
+Void di_release_internal(VoidPtr ptr) {
   ::MmDestroyHeap(ptr);
 }
 
-void di_fatal(const char* why) {
+Void di_fatal_internal(const char* why) {
+  if (!why) return;
+
   ::PrintOut(nullptr, "DiskImage: OpenHeFS: fatal: %s\n", why);
   ::ThrExitMainThread(kDIFailureStatus);
 }
-} // namespace
+} // namespace Details
 
 /// @brief Format OpenHeFS over an EPM disk.
 /// @param img disk image structure.
@@ -57,28 +63,28 @@ SInt32 DI::DIFormatFilesystemOpenHeFS(struct DI_DISK_IMAGE& img) {
   if (*img.out_name == 0 || *img.disk_name == 0) return kDIFailureStatus;
   if (img.disk_sz < kDIMinDiskSz || img.disk_sz % img.sector_sz != 0) return kDIFailureStatus;
 
-  DiImage image;
-  image.fHandle = ::IoOpenFile(img.out_name, nullptr);
+  Details::IDIImage image;
+  image.f_Handle = ::IoOpenFile(img.out_name, nullptr);
 
-  if (!image.fHandle) {
+  if (!image.f_Handle) {
     if (!::FsCreateFile(img.out_name)) return kDIFailureStatus;
-    image.fHandle = ::IoOpenFile(img.out_name, nullptr);
+    image.f_Handle = ::IoOpenFile(img.out_name, nullptr);
   }
 
-  if (!image.fHandle) return kDIFailureStatus;
+  if (!image.f_Handle) return kDIFailureStatus;
 
   const UInt64 sector = static_cast<UInt64>(img.sector_sz);
 
   OpenHeFS::DI_HEFS_IO io{};
-  io.read     = di_read;
-  io.write    = di_write;
-  io.alloc    = di_alloc;
-  io.release  = di_release;
-  io.fatal    = di_fatal;
-  io.ctx      = &image;
-  io.size     = img.disk_sz;
-  io.sector   = sector;
-  io.part_lba = (kDIEpmBlockLen + sector - 1) / sector;
+  io.f_Read    = Details::di_read_internal;
+  io.f_Write   = Details::di_write_internal;
+  io.f_Alloc   = Details::di_alloc_internal;
+  io.f_Release = Details::di_release_internal;
+  io.f_Fatal   = Details::di_fatal_internal;
+  io.f_Ctx     = &image;
+  io.f_Size    = img.disk_sz;
+  io.f_Sector  = sector;
+  io.f_PartLba = (kDIEpmBlockLen + sector - 1) / sector;
 
   char8_t label[kDIDiskNameLen + 1] = {};
   for (SizeT index = 0; index < kDIDiskNameLen && img.disk_name[index] != 0; ++index)
@@ -89,11 +95,13 @@ SInt32 DI::DIFormatFilesystemOpenHeFS(struct DI_DISK_IMAGE& img) {
   /// @note Give the image its full length: the data region is never written by a format.
   if (status == 0) {
     UInt8 zero[kDISectorSz] = {};
-    if (!di_write(&image, img.disk_sz - kDISectorSz, zero, kDISectorSz)) status = -1;
+    if (!di_write_internal(&image, img.disk_sz - kDISectorSz, zero, kDISectorSz)) status = -1;
   }
 
-  ::IoCloseFile(image.fHandle);
-  image.fHandle = nullptr;
+  ::IoCloseFile(image.f_Handle);
+  image.f_Handle = nullptr;
 
   return status == 0 ? kDISuccessStatus : kDIFailureStatus;
 }
+
+// EOF

@@ -9,50 +9,52 @@
 /// onto the DI_HEFS_IO the System side provides.
 
 #include "DiskImage+OpenHeFS.h"
+#include "KernelKit/KPC.h"
 
 #include <FSKit/OpenHeFS.h>
 #include <KernelKit/DebugOutput.h>
 #include <KernelKit/HeapMgr.h>
 #include <src/FS/OpenHeFS+Detail.h>
 
-namespace {
-const DI::OpenHeFS::DI_HEFS_IO* gIo = nullptr;
+namespace Details {
+const DI::OpenHeFS::DI_HEFS_IO* sIOCtx = nullptr;
 
 Ne::Kernel::Void di_io(Ne::Kernel::DriveTrait::DrivePacket& packet, bool write) {
   packet.fPacketGood = false;
-  if (!gIo || gIo->sector == 0) return;
+  if (!sIOCtx || sIOCtx->f_Sector == 0) return;
 
-  const unsigned long long at = packet.fPacketLba * gIo->sector;
+  const unsigned long long at = packet.fPacketLba * sIOCtx->f_Sector;
 
-  if (packet.fPacketSize % gIo->sector != 0 || at > gIo->size ||
-      packet.fPacketSize > gIo->size - at)
+  if (packet.fPacketSize % sIOCtx->f_Sector != kErrorSuccess || at > sIOCtx->f_Size ||
+      packet.fPacketSize > sIOCtx->f_Size - at)
     return;
 
-  packet.fPacketGood = write ? gIo->write(gIo->ctx, at, packet.fPacketContent, packet.fPacketSize)
-                             : gIo->read(gIo->ctx, at, packet.fPacketContent, packet.fPacketSize);
+  packet.fPacketGood =
+      write ? sIOCtx->f_Write(sIOCtx->f_Ctx, at, packet.fPacketContent, packet.fPacketSize)
+            : sIOCtx->f_Read(sIOCtx->f_Ctx, at, packet.fPacketContent, packet.fPacketSize);
 }
 
-Ne::Kernel::Void di_input(Ne::Kernel::DriveTrait::DrivePacket& packet) {
+Ne::Kernel::Void di_input_internal(Ne::Kernel::DriveTrait::DrivePacket& packet) {
   di_io(packet, false);
 }
 
-Ne::Kernel::Void di_output(Ne::Kernel::DriveTrait::DrivePacket& packet) {
+Ne::Kernel::Void di_output_internal(Ne::Kernel::DriveTrait::DrivePacket& packet) {
   di_io(packet, true);
 }
-} // namespace
+} // namespace Details
 
 namespace Ne::Kernel {
 VoidPtr mm_alloc_ptr(SizeT sz, Bool, Bool, SizeT) {
-  if (!gIo || sz == 0) return nullptr;
+  if (!Details::sIOCtx || sz == 0) return nullptr;
 
-  VoidPtr ptr = gIo->alloc(sz);
+  VoidPtr ptr = Details::sIOCtx->f_Alloc(sz);
   if (ptr) rt_set_memory(ptr, 0, sz);
 
   return ptr;
 }
 
 Int32 mm_free_ptr(VoidPtr ptr) {
-  if (gIo && ptr) gIo->release(ptr);
+  if (Details::sIOCtx && ptr) Details::sIOCtx->f_Release(ptr);
   return 0;
 }
 
@@ -67,69 +69,70 @@ void ke_runtime_check(bool expr, const Char* file, const Char* line) {
   NE_UNUSED(file);
   NE_UNUSED(line);
 
-  if (!expr && gIo) gIo->fatal("OpenHeFS: runtime check failed");
+  if (!expr && Details::sIOCtx) Details::sIOCtx->f_Fatal("OpenHeFS: runtime check failed");
 }
 
 void ke_stop_runtime(const Int32& id, const Char* message) {
   NE_UNUSED(id);
-  if (gIo) gIo->fatal(message ? message : "OpenHeFS: kernel stop");
+  if (Details::sIOCtx) Details::sIOCtx->f_Fatal(message ? message : "OpenHeFS: kernel stop");
 }
 
 Void io_construct_main_drive(DriveTrait& trait) {
   trait = DriveTrait{};
-  if (!gIo) return;
+  if (!Details::sIOCtx) return;
 
-  trait.fInput    = di_input;
-  trait.fOutput   = di_output;
-  trait.fSectorSz = gIo->sector;
-  trait.fLbaStart = gIo->part_lba;
-  trait.fLbaEnd   = gIo->size / gIo->sector;
+  trait.fInput    = Details::di_input_internal;
+  trait.fOutput   = Details::di_output_internal;
+  trait.fSectorSz = Details::sIOCtx->f_Sector;
+  trait.fLbaStart = Details::sIOCtx->f_PartLba;
+  trait.fLbaEnd   = Details::sIOCtx->f_Size / Details::sIOCtx->f_Sector;
   trait.fKind     = kMassStorageDrive;
 }
 } // namespace Ne::Kernel
 
 /// @brief The kernel sources use new/delete (AsciiUtils); route them to the image's allocator
 /// instead of pulling libstdc++ into the DLL.
-void* operator new(__SIZE_TYPE__ sz) {
+VoidPtr operator new(__SIZE_TYPE__ sz) {
   return Ne::Kernel::mm_alloc_ptr(sz, true, false, 0);
 }
 
-void* operator new[](__SIZE_TYPE__ sz) {
+VoidPtr operator new[](__SIZE_TYPE__ sz) {
   return Ne::Kernel::mm_alloc_ptr(sz, true, false, 0);
 }
 
-void operator delete(void* ptr) noexcept {
+void operator delete(VoidPtr ptr) noexcept {
   Ne::Kernel::mm_free_ptr(ptr);
 }
 
-void operator delete[](void* ptr) noexcept {
+void operator delete[](VoidPtr ptr) noexcept {
   Ne::Kernel::mm_free_ptr(ptr);
 }
 
-void operator delete(void* ptr, __SIZE_TYPE__) noexcept {
+void operator delete(VoidPtr ptr, __SIZE_TYPE__) noexcept {
   Ne::Kernel::mm_free_ptr(ptr);
 }
 
-void operator delete[](void* ptr, __SIZE_TYPE__) noexcept {
+void operator delete[](VoidPtr ptr, __SIZE_TYPE__) noexcept {
   Ne::Kernel::mm_free_ptr(ptr);
 }
 
 Ne::Kernel::SizeT drv_std_get_size() {
-  return gIo ? gIo->size : 0;
+  return Details::sIOCtx ? Details::sIOCtx->f_Size : 0;
 }
 
 Ne::Kernel::SizeT drv_std_get_sector_count() {
-  return gIo && gIo->sector ? gIo->size / gIo->sector : 0;
+  return Details::sIOCtx && Details::sIOCtx->f_Sector ? 
+    Details::sIOCtx->f_Size / Details::sIOCtx->f_Sector : 0;
 }
 
-long long DI::OpenHeFS::di_hefs_format(const DI_HEFS_IO& io, const char8_t* label) {
+IMPORT_C SInt64 DI::OpenHeFS::di_hefs_format(const DI_HEFS_IO& io, const char8_t* label) {
   using namespace Ne::Kernel;
 
-  if (!io.read || !io.write || !io.alloc || !io.release || !io.fatal || io.sector == 0 ||
-      io.part_lba * io.sector >= io.size || !label)
+  if (!io.f_Read || !io.f_Write || !io.f_Alloc || !io.f_Release || !io.f_Fatal ||
+      io.f_Sector == 0 || io.f_PartLba * io.f_Sector >= io.f_Size || !label)
     return kErrorInvalidData;
 
-  gIo = &io;
+  Details::sIOCtx = &io;
 
   DriveTrait drive;
   io_construct_main_drive(drive);
@@ -138,10 +141,12 @@ long long DI::OpenHeFS::di_hefs_format(const DI_HEFS_IO& io, const char8_t* labe
 
   if (!HeFileSystemParser{}.Format(&drive, kOpenHeFSEncodingFlagsUTF8, label)) {
     result = err_global_get() != kErrorSuccess ? err_global_get() : kErrorDiskIsCorrupted;
-  } else if (Detail::hefs_check_volume(&drive, nullptr, nullptr) != 0) {
+  } else if (Detail::hefs_check_volume(&drive, nullptr, nullptr) != kErrorSuccess) {
     result = -1;
   }
 
-  gIo = nullptr;
+  Details::sIOCtx = nullptr;
   return result;
 }
+
+// EOF

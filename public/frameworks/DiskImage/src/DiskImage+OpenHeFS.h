@@ -6,6 +6,8 @@
 #ifndef DI_SRC_DISKIMAGE_OPENHEFS_H
 #define DI_SRC_DISKIMAGE_OPENHEFS_H
 
+#include <SystemKit/System.h>
+
 /// @file DiskImage+OpenHeFS.h
 /// @brief Bridge between the System-side image writer and the kernel's OpenHeFS code.
 /// @note Plain types only: SystemKit and the kernel's AntKit headers cannot share a
@@ -14,26 +16,26 @@
 namespace DI::OpenHeFS {
 
 /// @brief What the kernel's OpenHeFS code needs from the System side.
-struct DI_HEFS_IO final {
+struct DI_HEFS_IO _FINAL {
   /// @brief Reads or writes len bytes at a byte offset of the image; returns success.
-  bool (*read)(void* ctx, unsigned long long offset, void* buf, unsigned long long len);
-  bool (*write)(void* ctx, unsigned long long offset, void* buf, unsigned long long len);
+  Bool (*f_Read)(VoidPtr ctx, UInt64 offset, VoidPtr buf, UInt64 len);
+  Bool (*f_Write)(VoidPtr ctx, UInt64 offset, VoidPtr buf, UInt64 len);
 
-  void* (*alloc)(unsigned long long len);
-  void (*release)(void* ptr);
+  VoidPtr (*f_Alloc)(UInt64 len);
+  Void (*f_Release)(VoidPtr ptr);
 
   /// @brief Called when the kernel code hits a runtime check or stop; must not return.
-  void (*fatal)(const char* why);
+  Void (*f_Fatal)(const char* why);
 
-  void*              ctx;
-  unsigned long long size;     ///< Bytes of the whole disk image.
-  unsigned long long sector;   ///< Sector size.
-  unsigned long long part_lba; ///< First sector of the OpenHeFS partition.
+  VoidPtr f_Ctx{};
+  UInt64  f_Size{};   ///< Bytes of the whole disk image.
+  UInt64  f_Sector{}; ///< Sector size.
+  UInt64  f_PartLba{}; ///< First sector of the OpenHeFS partition.
 };
 
 /// @brief Formats the partition with OpenHeFS, then checks the result.
 /// @return 0 on success, otherwise the kernel error code (or -1 when the check failed).
-long long di_hefs_format(const DI_HEFS_IO& io, const char8_t* label);
+IMPORT_C SInt64 di_hefs_format(const DI_HEFS_IO& io, const char8_t* label);
 
 } // namespace DI::OpenHeFS
 
