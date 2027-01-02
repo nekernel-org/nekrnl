@@ -1,0 +1,12 @@
+image:
+  - Ubuntu
+
+configuration:
+  - Release
+
+cache:
+  - build -> appveyor.yml
+
+before_build:
+- cmd: >-
+    git submodule update --init --recursive
